@@ -170,7 +170,9 @@ elif init_from == 'resume':
     model = GPT(gptconf)
     state_dict = checkpoint['model']
     # fix the keys of the state dictionary :(
-    # honestly no idea how checkpoints sometimes get this prefix, have to debug more
+    # PyTorch 2.0 adds '_orig_mod.' prefix when saving a compiled model's state_dict
+    # This was a bug (now fixed) where compiled models were saved instead of the base model
+    # Keep this workaround for backward compatibility with old checkpoints
     unwanted_prefix = '_orig_mod.'
     for k,v in list(state_dict.items()):
         if k.startswith(unwanted_prefix):
@@ -250,7 +252,7 @@ if wandb_log and master_process:
 X, Y = get_batch('train') # fetch the very first batch
 t0 = time.time()
 local_iter_num = 0 # number of iterations in the lifetime of this process
-raw_model = model.module if ddp else model # unwrap DDP container if needed
+raw_model = unoptimized_model if compile else (model.module if ddp else model) # unwrap DDP and/or compiled model
 running_mfu = -1.0
 while True:
 
